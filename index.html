@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>gpt-archive — your chatgpt history, offline</title>
+<style>
+  @import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap");
+  :root {
+    --bg:#1a1b26; --bg2:#16161e; --bg3:#1f2335; --border:#292e42;
+    --nord4:#d8dee9; --nord5:#e5e9f0; --nord6:#eceff4;
+    --nord7:#8fbcbb; --nord8:#88c0d0; --nord9:#81a1c1; --nord10:#5e81ac;
+    --nord11:#bf616a; --nord12:#d08770; --nord13:#ebcb8b; --nord14:#a3be8c; --nord15:#b48ead;
+    --accent:#88c0d0; --text:#d8dee9; --dim:#4c566a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:"JetBrains Mono",monospace;background:var(--bg2);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden;font-size:13px;}
+
+  /* DROP SCREEN */
+  #drop-screen{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:40px;}
+  #drop-screen h1{font-size:18px;color:var(--accent);letter-spacing:3px;text-transform:uppercase;}
+  #drop-screen p{font-size:11px;color:var(--dim);text-align:center;line-height:1.8;max-width:480px;}
+  #drop-zone{border:2px dashed var(--border);border-radius:12px;padding:48px 60px;text-align:center;cursor:pointer;transition:all 0.2s;display:flex;flex-direction:column;align-items:center;gap:12px;}
+  #drop-zone:hover,#drop-zone.drag{border-color:var(--accent);background:rgba(136,192,208,0.05);}
+  #drop-zone .icon{font-size:32px;}
+  #drop-zone .label{font-size:12px;color:var(--dim);}
+  #drop-zone .label span{color:var(--accent);}
+  #file-input{display:none;}
+  #drop-hint{font-size:10px;color:var(--dim);}
+  #loaded-files{font-size:10px;color:var(--nord14);min-height:16px;}
+  #load-btn{font-family:inherit;font-size:11px;padding:8px 20px;border-radius:6px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer;transition:all 0.15s;display:none;}
+  #load-btn:hover{background:rgba(136,192,208,0.1);}
+
+  /* MAIN APP */
+  #app{flex:1;display:none;flex-direction:row;overflow:hidden;}
+  #sidebar{width:280px;min-width:280px;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+  #sh{padding:14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;}
+  #sh h1{font-size:11px;color:var(--accent);letter-spacing:3px;text-transform:uppercase;flex:1;}
+  #reset-btn{font-family:inherit;font-size:9px;padding:2px 7px;border-radius:3px;border:1px solid var(--border);background:transparent;color:var(--dim);cursor:pointer;transition:all 0.15s;}
+  #reset-btn:hover{border-color:var(--nord11);color:var(--nord11);}
+  #sh p{font-size:10px;color:var(--dim);}
+  #sw{padding:8px 10px;border-bottom:1px solid var(--border);}
+  #search{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:5px;padding:6px 10px;color:var(--text);font-family:inherit;font-size:11px;outline:none;transition:border-color 0.2s;}
+  #search:focus{border-color:var(--accent);}
+  #search::placeholder{color:var(--dim);}
+  #fr{padding:6px 10px;display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--border);}
+  .fb{font-family:inherit;font-size:9px;padding:2px 7px;border-radius:3px;border:1px solid var(--border);background:transparent;color:var(--dim);cursor:pointer;transition:all 0.15s;}
+  .fb:hover,.fb.active{border-color:var(--accent);color:var(--accent);background:rgba(136,192,208,0.08);}
+  #cb{font-size:10px;color:var(--dim);padding:4px 12px;border-bottom:1px solid var(--border);}
+  #cl{overflow-y:auto;flex:1;padding:4px 0;}
+  #cl::-webkit-scrollbar{width:3px;}
+  #cl::-webkit-scrollbar-thumb{background:var(--border);}
+  .ml{font-size:9px;color:var(--dim);padding:8px 12px 3px;text-transform:uppercase;letter-spacing:1px;}
+  .ci{padding:7px 12px;cursor:pointer;border-left:2px solid transparent;transition:all 0.1s;}
+  .ci:hover{background:var(--bg3);border-left-color:#4c566a;}
+  .ci.active{background:var(--bg3);border-left-color:var(--accent);}
+  .ct{font-size:11px;color:var(--nord5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px;}
+  .cm{display:flex;gap:6px;align-items:center;}
+  .cd{font-size:9px;color:var(--dim);}
+  .cc{font-size:9px;padding:1px 4px;border-radius:3px;border:1px solid;}
+  .cn{font-size:9px;color:var(--dim);margin-left:auto;}
+  .cat-linux{color:var(--nord14);border-color:var(--nord14);}
+  .cat-rice{color:var(--nord15);border-color:var(--nord15);}
+  .cat-dev{color:var(--nord8);border-color:var(--nord8);}
+  .cat-android{color:var(--nord12);border-color:var(--nord12);}
+  .cat-arabic{color:var(--nord13);border-color:var(--nord13);}
+  .cat-ai{color:var(--nord7);border-color:var(--nord7);}
+  .cat-privacy{color:var(--nord9);border-color:var(--nord9);}
+  .cat-gaming{color:var(--nord11);border-color:var(--nord11);}
+  .cat-other{color:#4c566a;border-color:#4c566a;}
+  #main{flex:1;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);}
+  #mh{padding:12px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;min-height:50px;}
+  #mt{font-size:12px;color:var(--nord5);flex:1;}
+  #mi{font-size:10px;color:var(--dim);}
+  #cpb{font-family:inherit;font-size:10px;padding:5px 12px;border-radius:5px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer;transition:all 0.15s;}
+  #cpb:hover{background:rgba(136,192,208,0.1);}
+  #cpb.copied{border-color:var(--nord14);color:var(--nord14);}
+  #msgs{flex:1;overflow-y:auto;padding:18px 24px;display:flex;flex-direction:column;gap:10px;}
+  #msgs::-webkit-scrollbar{width:3px;}
+  #msgs::-webkit-scrollbar-thumb{background:var(--border);}
+  .mw{display:flex;flex-direction:column;gap:3px;width:100%;}
+  .mw.user{align-items:flex-end;}
+  .mw.assistant{align-items:flex-start;}
+  .mr{font-size:9px;color:var(--dim);padding:0 4px;}
+  .mb{padding:9px 13px;border-radius:7px;font-size:12px;line-height:1.65;white-space:pre-wrap;word-break:break-word;max-width:60%;}
+  .user .mb{background:var(--nord10);color:var(--nord6);border-bottom-right-radius:2px;}
+  .assistant .mb{background:var(--bg3);color:var(--nord4);border:1px solid var(--border);border-bottom-left-radius:2px;}
+  #es{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--dim);}
+  #es .big{font-size:28px;color:var(--border);}
+  #es p{font-size:11px;letter-spacing:1px;}
+</style>
+</head>
+<body>
+
+<!-- DROP SCREEN -->
+<div id="drop-screen">
+  <h1>gpt-archive</h1>
+  <p>browse your entire ChatGPT history offline.<br>nothing is uploaded — everything runs in your browser.</p>
+  <div id="drop-zone">
+    <div class="icon">📂</div>
+    <div class="label">drop your <span>conversations.json</span> here</div>
+    <div class="label" style="font-size:10px">or click to select files</div>
+    <input id="file-input" type="file" accept=".json" multiple>
+  </div>
+  <div id="loaded-files"></div>
+  <div id="drop-hint">supports single file or multiple split files (conversations-000.json, conv-001-part0.json, etc.)</div>
+  <button id="load-btn">load archive →</button>
+</div>
+
+<!-- MAIN APP -->
+<div id="app">
+  <div id="sidebar">
+    <div id="sh">
+      <div>
+        <h1>gpt-archive</h1>
+        <p id="meta-line">0 convos</p>
+      </div>
+      <button id="reset-btn">← back</button>
+    </div>
+    <div id="sw"><input id="search" type="text" placeholder="search convos..."></div>
+    <div id="fr">
+      <button class="fb active" data-cat="all">all</button>
+      <button class="fb" data-cat="Linux / System">linux</button>
+      <button class="fb" data-cat="Rice / Theming">rice</button>
+      <button class="fb" data-cat="Dev / Coding">dev</button>
+      <button class="fb" data-cat="Android / Mobile">android</button>
+      <button class="fb" data-cat="Gaming">gaming</button>
+      <button class="fb" data-cat="AI / Tools">ai</button>
+      <button class="fb" data-cat="Privacy / Security">privacy</button>
+      <button class="fb" data-cat="Arabic / Islamic">arabic</button>
+      <button class="fb" data-cat="Other">other</button>
+    </div>
+    <div id="cb">showing <span id="cnt">0</span> convos</div>
+    <div id="cl"></div>
+  </div>
+  <div id="main">
+    <div id="mh">
+      <div id="mt">select a conversation</div>
+      <div id="mi"></div>
+      <button id="cpb" style="display:none">copy for claude</button>
+    </div>
+    <div id="es"><div class="big">//</div><p>pick a convo from the sidebar</p></div>
+    <div id="msgs" style="display:none"></div>
+  </div>
+</div>
+
+<script>
+const CC={"Linux / System":"cat-linux","Rice / Theming":"cat-rice","Dev / Coding":"cat-dev","Android / Mobile":"cat-android","Arabic / Islamic":"cat-arabic","AI / Tools":"cat-ai","Privacy / Security":"cat-privacy","Gaming":"cat-gaming","Other":"cat-other"};
+const CS={"Linux / System":"linux","Rice / Theming":"rice","Dev / Coding":"dev","Android / Mobile":"cat-android","Arabic / Islamic":"arabic","AI / Tools":"ai","Privacy / Security":"privacy","Gaming":"gaming","Other":"other"};
+const CATS = {
+  "Linux / System":['linux','arch','artix','bspwm','hyprland','wayland','xorg','pacman','yay','kernel','runit','void','nixos','wm','sway','river','picom','grub','boot','limine','tiling'],
+  "Rice / Theming":['theme','rice','nord','gtk','icon','cursor','font','dotfile','waybar','polybar','rofi','bar','dmenu','barless','zellij','eww'],
+  "Dev / Coding":['html','css','javascript','python','script','code','git','portfolio','web','frontend','bash','urxvt','compile','github','api'],
+  "Android / Mobile":['android','pixel','apk','rom','flash','evox','lineage','play store'],
+  "Arabic / Islamic":['arabic','islam','quran','الأزهر','عربي','logseq','مسلم'],
+  "AI / Tools":['chatgpt','gpt','claude','ollama','llama','perplexity'],
+  "Privacy / Security":['privacy','security','firefox','arkenfox','vpn','proton'],
+  "Gaming":['gta','lutris','wine','game','steam','proton'],
+};
+
+function categorize(title, firstMsg) {
+  const text = (title + ' ' + firstMsg).toLowerCase();
+  for (const [cat, kws] of Object.entries(CATS)) {
+    if (kws.some(k => text.includes(k))) return cat;
+  }
+  return 'Other';
+}
+
+function getMsgsOrdered(convo) {
+  const mapping = convo.mapping || {};
+  const current = convo.current_node;
+  if (!current) return [];
+  const chain = [];
+  let nodeId = current;
+  const visited = new Set();
+  while (nodeId && !visited.has(nodeId)) {
+    visited.add(nodeId);
+    const node = mapping[nodeId] || {};
+    const msg = node.message;
+    if (msg && msg.content) {
+      const parts = msg.content.parts || [];
+      const role = msg.author?.role || '';
+      const text = parts.filter(p => typeof p === 'string').join(' ').trim();
+      if (text && (role === 'user' || role === 'assistant')) {
+        chain.push({ role, text });
+      }
+    }
+    nodeId = node.parent;
+  }
+  return chain.reverse();
+}
+
+function processConvos(rawList) {
+  return rawList.map(c => {
+    const ts = c.create_time || 0;
+    const date = ts ? new Date(ts*1000).toISOString().slice(0,10) : 'unknown';
+    const month = ts ? new Date(ts*1000).toISOString().slice(0,7) : 'unknown';
+    const msgs = getMsgsOrdered(c);
+    const firstUser = msgs.find(m=>m.role==='user')?.text.slice(0,300)||'';
+    return {
+      id: c.id||'',
+      title: c.title||'untitled',
+      date, month,
+      category: categorize(c.title||'', firstUser),
+      msg_count: msgs.length,
+      messages: msgs
+    };
+  }).sort((a,b)=>b.date.localeCompare(a.date));
+}
+
+// --- FILE LOADING ---
+let pendingFiles = [];
+let CONVOS = [];
+let ac=null, cat="all", q="";
+
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const loadedFiles = document.getElementById('loaded-files');
+const loadBtn = document.getElementById('load-btn');
+
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag');
+  handleFiles([...e.dataTransfer.files]);
+});
+fileInput.addEventListener('change', () => handleFiles([...fileInput.files]));
+
+function handleFiles(files) {
+  pendingFiles = files.filter(f => f.name.endsWith('.json'));
+  if (!pendingFiles.length) { loadedFiles.textContent = 'no json files found'; return; }
+  loadedFiles.textContent = pendingFiles.map(f=>f.name).join(', ');
+  loadBtn.style.display = 'block';
+}
+
+loadBtn.addEventListener('click', async () => {
+  loadBtn.textContent = 'loading...';
+  loadBtn.disabled = true;
+  let all = [];
+  for (const file of pendingFiles) {
+    const text = await file.text();
+    try {
+      const data = JSON.parse(text);
+      if (Array.isArray(data)) all = all.concat(data);
+    } catch(e) { console.error('failed to parse', file.name, e); }
+  }
+  CONVOS = processConvos(all);
+  document.getElementById('meta-line').textContent = CONVOS.length + ' convos';
+  document.getElementById('drop-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  render();
+});
+
+document.getElementById('reset-btn').addEventListener('click', () => {
+  CONVOS=[]; ac=null; cat="all"; q="";
+  document.getElementById('app').style.display='none';
+  document.getElementById('drop-screen').style.display='flex';
+  loadBtn.style.display='none'; loadBtn.textContent='load archive →'; loadBtn.disabled=false;
+  loadedFiles.textContent=''; pendingFiles=[];
+  document.getElementById('msgs').style.display='none';
+  document.getElementById('es').style.display='flex';
+});
+
+// --- RENDER ---
+function filtered(){return CONVOS.filter(c=>{const catOk=cat==="all"||c.category===cat;const sq=q.toLowerCase();const qOk=!sq||c.title.toLowerCase().includes(sq)||c.messages.some(m=>m.text.toLowerCase().includes(sq));return catOk&&qOk;});}
+
+function render(){
+  const f=filtered();document.getElementById("cnt").textContent=f.length;
+  const list=document.getElementById("cl");list.innerHTML="";
+  const g={};f.forEach(c=>{if(!g[c.month])g[c.month]=[];g[c.month].push(c);});
+  Object.keys(g).sort().reverse().forEach(m=>{
+    const grp=document.createElement("div");
+    const lbl=document.createElement("div");lbl.className="ml";lbl.textContent=m;grp.appendChild(lbl);
+    g[m].forEach(c=>{
+      const el=document.createElement("div");el.className="ci"+(ac&&ac.id===c.id?" active":"");
+      const t=document.createElement("div");t.className="ct";t.textContent=c.title;
+      const meta=document.createElement("div");meta.className="cm";
+      const d=document.createElement("span");d.className="cd";d.textContent=c.date;
+      const ct=document.createElement("span");ct.className="cc "+(CC[c.category]||"cat-other");ct.textContent=CS[c.category]||"other";
+      const n=document.createElement("span");n.className="cn";n.textContent=c.msg_count+"msg";
+      meta.append(d,ct,n);el.append(t,meta);
+      el.addEventListener("click",()=>openConvo(c));grp.appendChild(el);
+    });list.appendChild(grp);
+  });
+}
+
+function openConvo(c){
+  ac=c;render();
+  document.getElementById("mt").textContent=c.title;
+  document.getElementById("mi").textContent=c.date+" · "+c.msg_count+" msgs";
+  const btn=document.getElementById("cpb");btn.style.display="block";btn.textContent="copy for claude";btn.className="";
+  document.getElementById("es").style.display="none";
+  const box=document.getElementById("msgs");box.style.display="flex";box.innerHTML="";
+  c.messages.forEach(m=>{
+    const w=document.createElement("div");w.className="mw "+m.role;
+    const r=document.createElement("div");r.className="mr";r.textContent=m.role==="user"?"you":"chatgpt";
+    const b=document.createElement("div");b.className="mb";b.textContent=m.text;
+    w.append(r,b);box.appendChild(w);
+  });
+  box.scrollTop=0;
+}
+
+document.getElementById("cpb").addEventListener("click",()=>{
+  if(!ac)return;
+  const t=ac.messages.map(m=>(m.role==="user"?"user: ":"chatgpt: ")+m.text).join("\n\n---\n\n");
+  navigator.clipboard.writeText(t).then(()=>{const b=document.getElementById("cpb");b.textContent="copied!";b.className="copied";setTimeout(()=>{b.textContent="copy for claude";b.className="";},2000);});
+});
+
+document.getElementById("search").addEventListener("input",e=>{q=e.target.value;render();});
+document.querySelectorAll(".fb").forEach(b=>{b.addEventListener("click",()=>{cat=b.dataset.cat;document.querySelectorAll(".fb").forEach(x=>x.classList.remove("active"));b.classList.add("active");render();});});
+</script>
+</body>
+</html>
