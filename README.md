@@ -1,58 +1,68 @@
 # gpt-archive
 
-browse your entire ChatGPT conversation history — offline, in your browser. no uploads, no servers, no accounts.
+> Browse your entire ChatGPT conversation history — offline, in your browser.
 
-built for people moving away from ChatGPT to Claude or any other platform.
+No uploads. No servers. No accounts. Your data never leaves your machine.
 
-## demo
+---
 
-drop your `conversations.json` and it loads instantly:
+## What it does
 
-- browse all convos grouped by month
-- filter by topic: linux, dev, rice, android, gaming, ai, privacy, arabic
-- full-text search across all messages
-- click any convo to read it
-- **copy for claude** button — copies the full convo to clipboard so you can paste it into Claude and continue from where you left off
+ChatGPT lets you export your data, but the resulting file is massive and unreadable. gpt-archive turns that raw JSON into a searchable, browsable archive — locally, with zero setup.
 
-## usage
+- **Browse** all conversations grouped by month
+- **Filter** by topic — linux, dev, rice, android, gaming, ai, privacy, arabic
+- **Search** across all messages and titles in real time
+- **Read** any conversation in a clean chat UI
+- **Copy for Claude** — one click copies the full conversation to your clipboard so you can paste it into Claude and pick up right where you left off
 
-### option 1 — use the hosted version
+---
 
-go to: **https://[your-username].github.io/gpt-archive**
+## Usage
 
-### option 2 — run locally
+### Hosted
+
+**hamzadotjs.github.io/gpt-archive**
+
+### Local
 
 ```bash
-git clone https://github.com/[your-username]/gpt-archive
+git clone https://github.com/your-username/gpt-archive
 cd gpt-archive
 firefox index.html
 ```
 
-## how to get your ChatGPT data
+---
 
-1. go to chatgpt.com → settings → data controls → export data
-2. wait for the email (can take a few hours)
-3. download the zip and find `conversations.json`
+## Getting your ChatGPT data
 
-> if your file is over ~50MB, split it first:
+1. Go to **chatgpt.com → Settings → Data Controls → Export Data**
+2. Wait for the email (can take a few hours)
+3. Download the zip and find `conversations.json`
+4. Drop it into the app
+
+> **Large files:** If your export is over 50MB, split it first:
 > ```bash
-> # check how many convos you have
-> jq 'length' conversations.json
->
-> # split into halves (adjust numbers based on your count)
-> jq '.[0:150]' conversations.json > conversations-part0.json
-> jq '.[150:300]' conversations.json > conversations-part1.json
+> jq 'length' conversations.json          # check how many convos you have
+> jq '.[0:150]' conversations.json > part0.json
+> jq '.[150:300]' conversations.json > part1.json
 > ```
-> then drop all the split files at once into the app
+> Then drop all parts into the app at once — it merges them automatically.
 
-## how it works
+---
 
-ChatGPT exports conversations as a tree structure — each message has a parent ID. the app walks backwards from `current_node` (last message) to the root, then reverses the chain to get messages in the correct order. everything runs client-side, your data never leaves your browser.
+## How it works
 
-## deploy your own
+ChatGPT exports conversations as a linked tree — each message node contains a parent ID. gpt-archive walks backwards from the `current_node` (the last message) to the root, reverses the chain, and renders the conversation in the correct order. All processing happens client-side in JavaScript.
 
-fork → enable github pages on the `main` branch → done.
+---
 
-## license
+## Deploy your own
 
-MIT
+Fork the repo → Settings → Pages → deploy from `main` branch. Done.
+
+---
+
+## License
+
+Gnu v3.0
